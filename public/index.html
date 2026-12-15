@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notice Relay — Rehearse Event Venue Changes</title>
+  <meta name="description" content="Rehearse an event venue change across flyers, reminder emails, and registration pages before publishing updates.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b84321'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h14' stroke='%23fdfbf7' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='16' r='2.4' fill='%23f6d379'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <span>NR</span>
+        </div>
+        <div>
+          <h1 class="brand-title">Notice Relay</h1>
+          <p class="brand-subtitle">Rehearse a venue change across announcements before you publish.</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="convention-note">Checks explicit <code>Venue:</code> lines only · leaves unrelated text intact</span>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <section class="panel setup-panel" aria-labelledby="setup-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="setup-heading" class="panel-title">1. Rehearsal setup</h2>
+            <p class="panel-caption">Enter the venue switch and paste one to three named announcements.</p>
+          </div>
+          <button type="button" id="try-sample-btn" class="btn btn-secondary">
+            Try a sample
+          </button>
+        </div>
+
+        <form id="rehearse-form" novalidate>
+          <fieldset class="venue-fieldset">
+            <legend class="sr-only">Venue change</legend>
+            <div class="venue-pair">
+              <div class="field">
+                <label for="current-venue">Current venue</label>
+                <input
+                  id="current-venue"
+                  name="currentVenue"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="e.g., Studio A"
+                  required
+                >
+              </div>
+
+              <div class="venue-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12h14"></path>
+                  <path d="m13 6 6 6-6 6"></path>
+                </svg>
+              </div>
+
+              <div class="field">
+                <label for="proposed-venue">Proposed venue</label>
+                <input
+                  id="proposed-venue"
+                  name="proposedVenue"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="e.g., Studio B"
+                  required
+                >
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="sources-section">
+            <div class="sources-header">
+              <div class="sources-title-row">
+                <h3 class="section-label">Announcements</h3>
+                <span id="sources-count" class="count-tag">1 of 3</span>
+              </div>
+              <button type="button" id="add-source-btn" class="btn btn-ghost">
+                + Add announcement
+              </button>
+            </div>
+
+            <div id="sources-list" class="sources-list"></div>
+          </div>
+
+          <div id="form-error" class="form-error" role="alert" hidden></div>
+
+          <div class="form-actions">
+            <button type="submit" id="rehearse-btn" class="btn btn-primary">
+              Rehearse change
+            </button>
+            <button type="button" id="reset-btn" class="btn btn-subtle">
+              Clear form
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section id="results-section" class="panel results-panel" aria-labelledby="results-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="results-heading" class="panel-title">2. Proofsheet results</h2>
+            <p class="panel-caption">Review evidence per source and copy ready-to-paste corrections.</p>
+          </div>
+        </div>
+
+        <div id="results-summary" class="results-summary" hidden></div>
+        <div id="results-list" class="results-list" hidden></div>
+
+        <div id="empty-state" class="empty-state">
+          <p id="empty-state-message" class="empty-message">
+            Load the 3-source sample or enter your own venue change, then select <strong>Rehearse change</strong>.
+          </p>
+          <dl class="outcome-legend">
+            <div class="legend-item">
+              <dt><span class="status-badge status-needs-update"><span class="status-dot"></span>Needs update</span></dt>
+              <dd>One unambiguous <code>Venue:</code> line matches the current venue. Generates a safe before/after preview.</dd>
+            </div>
+            <div class="legend-item">
+              <dt><span class="status-badge status-already-aligned"><span class="status-dot"></span>Already aligned</span></dt>
+              <dd>One unambiguous <code>Venue:</code> line already matches the proposed venue.</dd>
+            </div>
+            <div class="legend-item">
+              <dt><span class="status-badge status-needs-review"><span class="status-dot"></span>Needs review</span></dt>
+              <dd>Missing, blank, duplicate, or unrecognized venue line. Kept untouched for manual check.</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div id="sr-status" class="sr-only" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "notice-relay",
+  "version": "1.0.0",
+  "description": "Rehearse a venue change across event announcements before publishing updates.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
