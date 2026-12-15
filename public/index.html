@@ -24,7 +24,7 @@
         </div>
       </div>
       <div class="header-meta">
-        <span class="convention-note">Checks explicit <code>Venue:</code> lines only · leaves unrelated text intact</span>
+        <span class="convention-note">Checks <code>Venue:</code>, <code>Location:</code>, <code>Where:</code> &amp; <code>.ics</code> <code>LOCATION:</code> · flags prose mentions untouched</span>
       </div>
     </header>
 
@@ -33,19 +33,55 @@
         <div class="panel-header">
           <div>
             <h2 id="setup-heading" class="panel-title">1. Rehearsal setup</h2>
-            <p class="panel-caption">Enter the venue switch and paste one to three named announcements.</p>
+            <p class="panel-caption">Enter the venue switch and paste announcements or import <code>.ics</code> invites (1–6).</p>
           </div>
-          <button type="button" id="try-sample-btn" class="btn btn-secondary">
-            Try a sample
-          </button>
+        </div>
+
+        <div class="sample-bar" role="group" aria-label="Sample scenarios">
+          <span class="sample-bar-label">Try a sample:</span>
+          <div class="sample-pills">
+            <button type="button" id="try-sample-btn" class="sample-pill" data-sample="move">
+              Studio A → B
+            </button>
+            <button type="button" id="sample-conflict-btn" class="sample-pill" data-sample="conflicts">
+              Conflicting / duplicates
+            </button>
+            <button type="button" id="sample-cancel-btn" class="sample-pill" data-sample="cancel">
+              Venue cancelled (.ics)
+            </button>
+            <button type="button" id="sample-online-btn" class="sample-pill" data-sample="online">
+              Moved online (Zoom)
+            </button>
+          </div>
         </div>
 
         <form id="rehearse-form" novalidate>
+          <div class="mode-switch" role="group" aria-label="Rehearsal scenario">
+            <button
+              type="button"
+              id="mode-move-btn"
+              class="mode-btn is-active"
+              data-mode="move"
+              aria-pressed="true"
+            >
+              Move venue
+            </button>
+            <button
+              type="button"
+              id="mode-cancel-btn"
+              class="mode-btn"
+              data-mode="cancel"
+              aria-pressed="false"
+            >
+              Venue cancelled / moved online
+            </button>
+          </div>
+
           <fieldset class="venue-fieldset">
             <legend class="sr-only">Venue change</legend>
             <div class="venue-pair">
               <div class="field">
-                <label for="current-venue">Current venue</label>
+                <label id="current-venue-label" for="current-venue">Current venue</label>
                 <input
                   id="current-venue"
                   name="currentVenue"
@@ -64,7 +100,7 @@
               </div>
 
               <div class="field">
-                <label for="proposed-venue">Proposed venue</label>
+                <label id="proposed-venue-label" for="proposed-venue">Proposed venue</label>
                 <input
                   id="proposed-venue"
                   name="proposedVenue"
@@ -75,13 +111,47 @@
                 >
               </div>
             </div>
+
+            <div id="cancel-options" class="cancel-options" hidden>
+              <div class="cancel-presets" role="group" aria-label="Quick status presets">
+                <span class="cancel-presets-label">Quick status:</span>
+                <button
+                  type="button"
+                  class="preset-chip"
+                  data-preset-value="Cancelled"
+                  data-preset-ics-cancel="true"
+                >
+                  Cancelled
+                </button>
+                <button
+                  type="button"
+                  class="preset-chip"
+                  data-preset-value="Online (Zoom)"
+                  data-preset-ics-cancel="false"
+                >
+                  Online (Zoom)
+                </button>
+                <button
+                  type="button"
+                  class="preset-chip"
+                  data-preset-value="TBD — venue cancelled"
+                  data-preset-ics-cancel="true"
+                >
+                  TBD — venue cancelled
+                </button>
+              </div>
+              <label class="ics-cancel-toggle" for="mark-ics-cancelled">
+                <input id="mark-ics-cancelled" type="checkbox" checked>
+                <span>Mark <code>.ics</code> calendar invites <code>STATUS:CANCELLED</code></span>
+              </label>
+            </div>
           </fieldset>
 
           <div class="sources-section">
             <div class="sources-header">
               <div class="sources-title-row">
                 <h3 class="section-label">Announcements</h3>
-                <span id="sources-count" class="count-tag">1 of 3</span>
+                <span id="sources-count" class="count-tag">1 of 6</span>
               </div>
               <button type="button" id="add-source-btn" class="btn btn-ghost">
                 + Add announcement
@@ -107,8 +177,8 @@
       <section id="results-section" class="panel results-panel" aria-labelledby="results-heading">
         <div class="panel-header">
           <div>
-            <h2 id="results-heading" class="panel-title">2. Proofsheet results</h2>
-            <p class="panel-caption">Review evidence per source and copy ready-to-paste corrections.</p>
+            <h2 id="results-heading" class="panel-title">2. Proofsheet &amp; rollout</h2>
+            <p class="panel-caption">Review evidence, track updates per channel, and copy a handoff note.</p>
           </div>
         </div>
 
@@ -117,20 +187,20 @@
 
         <div id="empty-state" class="empty-state">
           <p id="empty-state-message" class="empty-message">
-            Load the 3-source sample or enter your own venue change, then select <strong>Rehearse change</strong>.
+            Load the sample or enter up to 6 announcements, then select <strong>Rehearse change</strong>.
           </p>
           <dl class="outcome-legend">
             <div class="legend-item">
               <dt><span class="status-badge status-needs-update"><span class="status-dot"></span>Needs update</span></dt>
-              <dd>One unambiguous <code>Venue:</code> line matches the current venue. Generates a safe before/after preview.</dd>
+              <dd>One unambiguous <code>Venue:</code>, <code>Location:</code>, <code>Where:</code>, or <code>.ics</code> <code>LOCATION:</code> line matches the current venue. Generates a safe before/after preview.</dd>
             </div>
             <div class="legend-item">
               <dt><span class="status-badge status-already-aligned"><span class="status-dot"></span>Already aligned</span></dt>
-              <dd>One unambiguous <code>Venue:</code> line already matches the proposed venue.</dd>
+              <dd>One unambiguous recognized venue line already matches the proposed venue.</dd>
             </div>
             <div class="legend-item">
               <dt><span class="status-badge status-needs-review"><span class="status-dot"></span>Needs review</span></dt>
-              <dd>Missing, blank, duplicate, or unrecognized venue line. Kept untouched for manual check.</dd>
+              <dd>Missing, blank, duplicate, or unrecognized venue line. Surfaces any prose mentions of the old venue while leaving text untouched.</dd>
             </div>
           </dl>
         </div>

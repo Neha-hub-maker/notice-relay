@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rehearseVenueBatch } from './rehearse-batch.mjs';
+import { MCP_TOOL_NAME, executeMcpTool, getMcpToolsManifest } from './mcp-tools.mjs';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(CURRENT_DIR, '../public');
@@ -13,6 +14,7 @@ const STATIC_ASSETS = new Map([
   ['/index.html', { file: 'index.html', contentType: 'text/html; charset=utf-8' }],
   ['/styles.css', { file: 'styles.css', contentType: 'text/css; charset=utf-8' }],
   ['/app.js', { file: 'app.js', contentType: 'text/javascript; charset=utf-8' }],
+  ['/rollout.js', { file: 'rollout.js', contentType: 'text/javascript; charset=utf-8' }],
 ]);
 
 function sendJson(res, statusCode, payload, extraHeaders = {}) {
@@ -147,6 +149,44 @@ export function createServer() {
           sendJson(res, 200, report);
         } catch (error) {
           sendJson(res, 400, { error: error.message });
+        }
+        return;
+      }
+
+      if (pathname === '/mcp/tools') {
+        if (method !== 'GET') {
+          sendJson(res, 405, { error: 'Method not allowed. Use GET /mcp/tools.' }, { Allow: 'GET' });
+          return;
+        }
+        sendJson(res, 200, getMcpToolsManifest());
+        return;
+      }
+
+      if (pathname.startsWith('/mcp/tools/')) {
+        if (method !== 'POST') {
+          sendJson(
+            res,
+            405,
+            { error: `Method not allowed. Use POST /mcp/tools/${MCP_TOOL_NAME}.` },
+            { Allow: 'POST' }
+          );
+          return;
+        }
+
+        const toolName = decodeURIComponent(pathname.slice('/mcp/tools/'.length));
+        let payload;
+        try {
+          payload = await readJsonBody(req);
+        } catch (error) {
+          sendJson(res, error.statusCode || 400, { error: error.message });
+          return;
+        }
+
+        try {
+          const result = executeMcpTool(toolName, payload);
+          sendJson(res, 200, result);
+        } catch (error) {
+          sendJson(res, error.statusCode || 400, { error: error.message });
         }
         return;
       }

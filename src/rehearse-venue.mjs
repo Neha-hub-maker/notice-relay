@@ -1,7 +1,67 @@
-const VENUE_LINE_PATTERN = /^(\s*)(venue:)(\s*)(.*?)(\s*)$/i;
+export const RECOGNIZED_VENUE_LABELS = Object.freeze(['Venue', 'Location', 'Where']);
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function normalizeVenue(value) {
   return value.trim().toLowerCase();
+}
+
+function buildLabelPattern(labels) {
+  const sanitized = labels
+    .map((label) => (typeof label === 'string' ? label.trim().replace(/:$/, '') : ''))
+    .filter(Boolean);
+
+  if (sanitized.length === 0) {
+    throw new Error('At least one recognized venue label is required.');
+  }
+
+  const alternation = sanitized.map(escapeRegExp).join('|');
+  return new RegExp(`^(\\s*)((?:${alternation}):)(\\s*)(.*?)(\\s*)$`, 'i');
+}
+
+function formatLabelList(labels) {
+  const formatted = labels.map((label) => `${label.trim().replace(/:$/, '')}:`);
+  if (formatted.length === 1) {
+    return formatted[0];
+  }
+  if (formatted.length === 2) {
+    return `${formatted[0]} or ${formatted[1]}`;
+  }
+  return `${formatted.slice(0, -1).join(', ')}, or ${formatted[formatted.length - 1]}`;
+}
+
+export function buildVenueMentionPattern(venue) {
+  const trimmed = venue.trim();
+  const escaped = escapeRegExp(trimmed);
+  const startBoundary = /^[a-z0-9]/i.test(trimmed) ? '(?<![a-z0-9])' : '';
+  const endBoundary = /[a-z0-9]$/i.test(trimmed) ? '(?![a-z0-9])' : '';
+  return new RegExp(`${startBoundary}${escaped}${endBoundary}`, 'i');
+}
+
+export function findUntouchedVenueMentions(segments, currentVenue, excludedSegmentIndices = new Set()) {
+  const trimmedCurrent = currentVenue.trim();
+  const mentionPattern = buildVenueMentionPattern(trimmedCurrent);
+  const mentions = [];
+
+  for (let i = 0; i < segments.length; i += 2) {
+    if (excludedSegmentIndices.has(i)) {
+      continue;
+    }
+    const rawLine = segments[i];
+    if (rawLine !== '' && mentionPattern.test(rawLine)) {
+      const lineNumber = i / 2 + 1;
+      mentions.push({
+        lineNumber,
+        line: rawLine,
+        venue: trimmedCurrent,
+        note: `Line ${lineNumber} mentions ${trimmedCurrent} in prose — intentionally left unchanged.`,
+      });
+    }
+  }
+
+  return mentions;
 }
 
 function validateInputs(currentVenue, proposedVenue, announcement) {
@@ -22,8 +82,20 @@ function validateInputs(currentVenue, proposedVenue, announcement) {
   }
 }
 
-export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
+export function rehearseVenueChange(
+  currentVenue,
+  proposedVenue,
+  announcement,
+  options = {}
+) {
   validateInputs(currentVenue, proposedVenue, announcement);
+
+  const labels = Array.isArray(options.labels) && options.labels.length > 0
+    ? options.labels
+    : RECOGNIZED_VENUE_LABELS;
+  const venueLinePattern = buildLabelPattern(labels);
+  const labelListText = formatLabelList(labels);
+  const labelSlashText = labels.map((l) => `${l.trim().replace(/:$/, '')}:`).join('/');
 
   const trimmedCurrent = currentVenue.trim();
   const trimmedProposed = proposedVenue.trim();
@@ -35,7 +107,7 @@ export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
 
   for (let i = 0; i < segments.length; i += 2) {
     const rawLine = segments[i];
-    const match = VENUE_LINE_PATTERN.exec(rawLine);
+    const match = venueLinePattern.exec(rawLine);
 
     if (match) {
       matches.push({
@@ -51,15 +123,23 @@ export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
     }
   }
 
+  const matchedSegmentIndices = new Set(matches.map((entry) => entry.segmentIndex));
+  const untouchedMentions = findUntouchedVenueMentions(
+    segments,
+    trimmedCurrent,
+    matchedSegmentIndices
+  );
+
   if (matches.length === 0) {
     return {
       status: 'needs-review',
-      reason: 'No recognized Venue: line found.',
+      reason: `No recognized ${labelListText} line found.`,
       originalLine: null,
       updatedLine: null,
       matchedLines: [],
       lineNumbers: [],
       detectedVenue: null,
+      untouchedMentions,
       correctedAnnouncement: announcement,
     };
   }
@@ -67,12 +147,13 @@ export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
   if (matches.length > 1) {
     return {
       status: 'needs-review',
-      reason: `Multiple Venue: lines found (${matches.length}).`,
+      reason: `Multiple ${labelSlashText} lines found (${matches.length}).`,
       originalLine: null,
       updatedLine: null,
       matchedLines: matches.map((entry) => entry.rawLine),
       lineNumbers: matches.map((entry) => entry.lineNumber),
       detectedVenue: null,
+      untouchedMentions,
       correctedAnnouncement: announcement,
     };
   }
@@ -82,12 +163,13 @@ export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
   if (entry.value === '') {
     return {
       status: 'needs-review',
-      reason: 'Venue: line has a blank value.',
+      reason: `${entry.label} line has a blank value.`,
       originalLine: entry.rawLine,
       updatedLine: null,
       matchedLines: [entry.rawLine],
       lineNumbers: [entry.lineNumber],
       detectedVenue: '',
+      untouchedMentions,
       correctedAnnouncement: announcement,
     };
   }
@@ -101,12 +183,13 @@ export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
 
     return {
       status: 'needs-update',
-      reason: 'Venue: line matches the current venue.',
+      reason: `${entry.label} line matches the current venue.`,
       originalLine: entry.rawLine,
       updatedLine,
       matchedLines: [entry.rawLine],
       lineNumbers: [entry.lineNumber],
       detectedVenue: entry.value,
+      untouchedMentions,
       correctedAnnouncement: updatedSegments.join(''),
     };
   }
@@ -114,12 +197,13 @@ export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
   if (normalizedValue === normalizedProposed) {
     return {
       status: 'already-aligned',
-      reason: 'Venue: line already matches the proposed venue.',
+      reason: `${entry.label} line already matches the proposed venue.`,
       originalLine: entry.rawLine,
       updatedLine: null,
       matchedLines: [entry.rawLine],
       lineNumbers: [entry.lineNumber],
       detectedVenue: entry.value,
+      untouchedMentions,
       correctedAnnouncement: announcement,
     };
   }
@@ -132,6 +216,7 @@ export function rehearseVenueChange(currentVenue, proposedVenue, announcement) {
     matchedLines: [entry.rawLine],
     lineNumbers: [entry.lineNumber],
     detectedVenue: entry.value,
+    untouchedMentions,
     correctedAnnouncement: announcement,
   };
 }

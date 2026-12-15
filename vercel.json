@@ -1,0 +1,8 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/mcp/tools", "destination": "/api/mcp-tools" },
+    { "source": "/mcp/tools/:tool", "destination": "/api/mcp-tools?tool=:tool" }
+  ]
+}
